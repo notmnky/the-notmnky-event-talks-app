@@ -389,6 +389,13 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    position: sticky;
+    top: -32px; /* Offsets container padding */
+    background-color: var(--bg-primary);
+    z-index: 10;
+    padding-top: 16px;
+    padding-bottom: 16px;
+    margin-top: -16px;
 }
 
 .feed-date-header span {
@@ -710,13 +717,188 @@ body {
     background: rgba(255, 255, 255, 0.2);
 }
 
+/* Status Badges */
+.status-badge {
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 20px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid transparent;
+}
+
+.status-badge.live {
+    background-color: rgba(16, 185, 129, 0.1);
+    color: var(--type-feature);
+    border-color: rgba(16, 185, 129, 0.15);
+}
+
+.status-badge.cached {
+    background-color: rgba(245, 158, 11, 0.1);
+    color: var(--type-issue);
+    border-color: rgba(245, 158, 11, 0.15);
+}
+
+.status-badge.offline {
+    background-color: rgba(239, 68, 68, 0.1);
+    color: var(--type-deprecation);
+    border-color: rgba(239, 68, 68, 0.15);
+}
+
+/* Toast Notifications */
+.toast-container {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    z-index: 2000;
+    pointer-events: none;
+}
+
+.toast {
+    pointer-events: auto;
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-glass);
+    border-left: 4px solid var(--accent-indigo);
+    padding: 14px 20px;
+    border-radius: 8px;
+    color: var(--text-primary);
+    font-size: 0.9rem;
+    box-shadow: var(--shadow-lg);
+    transform: translateY(20px);
+    opacity: 0;
+    animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards, fadeOut 0.3s 2.7s forwards;
+    min-width: 300px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+@keyframes slideUp {
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+@keyframes fadeOut {
+    to {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+}
+
+/* Progress Ring & Counter */
+.char-counter-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.progress-ring {
+    transform: rotate(-90deg);
+}
+
+.progress-ring__circle {
+    stroke-dasharray: 50.26; /* 2 * PI * r (r=8) => 50.26 */
+    stroke-dashoffset: 50.26;
+    transition: stroke-dashoffset 0.15s, stroke var(--transition-fast);
+    transform-origin: 50% 50%;
+}
+
+/* Menu Toggle Button */
+.menu-toggle-btn {
+    display: none;
+    background: none;
+    border: 1px solid var(--border-glass);
+    color: var(--text-primary);
+    cursor: pointer;
+    width: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    margin-right: 12px;
+    transition: all var(--transition-fast);
+}
+
+.menu-toggle-btn:hover {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+.menu-toggle-btn svg {
+    width: 20px;
+    height: 20px;
+}
+
+/* Sidebar Backdrop for Mobile */
+.sidebar-backdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(11, 15, 25, 0.6);
+    backdrop-filter: blur(4px);
+    z-index: 999;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+}
+
+.sidebar-backdrop.active {
+    opacity: 1;
+    pointer-events: all;
+}
+
 /* Responsive styles */
 @media (max-width: 900px) {
     .app-container {
         grid-template-columns: 1fr;
     }
     
+    .menu-toggle-btn {
+        display: inline-flex;
+    }
+    
     .sidebar {
-        display: none; /* Add slide-out or simple drawer on mobile if needed, but simple desktop/responsive grid is primary */
+        position: fixed;
+        top: 0;
+        left: -280px;
+        width: 280px;
+        height: 100vh;
+        z-index: 1001;
+        transition: left 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        box-shadow: var(--shadow-lg);
+    }
+    
+    .sidebar.open {
+        left: 0;
+    }
+    
+    .top-bar {
+        padding: 16px 20px;
+    }
+    
+    .content-body {
+        padding: 20px;
+    }
+    
+    .header-actions {
+        gap: 8px;
+    }
+    
+    .last-updated {
+        display: none; /* Hide static timestamp to conserve space on mobile */
+    }
+    
+    .status-badge {
+        font-size: 0.7rem;
+        padding: 4px 8px;
     }
 }
+

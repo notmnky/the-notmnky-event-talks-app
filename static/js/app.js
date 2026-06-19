@@ -4,6 +4,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let selectedUpdate = null;
     let activeFilter = 'all';
     let searchQuery = '';
+    let isOffline = false;
 
     // DOM Elements
     const refreshBtn = document.getElementById('refresh-btn');
@@ -15,6 +16,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const searchInput = document.getElementById('search-input');
     const filterButtons = document.querySelectorAll('.filter-btn');
     const exportCsvBtn = document.getElementById('export-csv-btn');
+    
+    // Mobile Drawer Navigation
+    const menuToggleBtn = document.getElementById('menu-toggle-btn');
+    const sidebar = document.getElementById('sidebar');
+    const sidebarBackdrop = document.getElementById('sidebar-backdrop');
+    
+    // Empty state reset button
+    const resetFiltersBtn = document.getElementById('reset-filters-btn');
+
+    // Connection Status Badge
+    const connectionStatus = document.getElementById('connection-status');
+
+    // Toast Container
+    const toastContainer = document.getElementById('toast-container');
 
     // State views
     const loadingState = document.getElementById('loading-state');
@@ -32,6 +47,53 @@ document.addEventListener('DOMContentLoaded', () => {
     const closeModelBtn = document.getElementById('close-modal-btn');
     const cancelTweetBtn = document.getElementById('cancel-tweet-btn');
     const submitTweetBtn = document.getElementById('submit-tweet-btn');
+    
+    // SVG Circular Progress
+    const progressCircle = document.querySelector('.progress-ring__circle');
+    const circleRadius = 8;
+    const circleCircumference = 2 * Math.PI * circleRadius; // ~50.26
+
+    // Setup initial SVG offset
+    if (progressCircle) {
+        progressCircle.style.strokeDasharray = `${circleCircumference} ${circleCircumference}`;
+        progressCircle.style.strokeDashoffset = circleCircumference;
+    }
+
+    // Toast utility
+    function showToast(message) {
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.innerHTML = `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;color:var(--type-feature);">
+                <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            <span>${message}</span>
+        `;
+        toastContainer.appendChild(toast);
+        
+        // Remove from DOM after transition completes (~3 seconds total)
+        setTimeout(() => {
+            toast.remove();
+        }, 3000);
+    }
+
+    // Connection status helper
+    function updateConnectionBadge(state) {
+        connectionStatus.className = 'status-badge';
+        if (state === 'live') {
+            connectionStatus.classList.add('live');
+            connectionStatus.textContent = 'Live Connection';
+            isOffline = false;
+        } else if (state === 'cached') {
+            connectionStatus.classList.add('cached');
+            connectionStatus.textContent = 'Displaying Cache';
+            isOffline = false;
+        } else {
+            connectionStatus.classList.add('offline');
+            connectionStatus.textContent = 'Offline Mode';
+            isOffline = true;
+        }
+    }
 
     // Fetch and render feed data
     async function loadFeed(forceRefresh = false) {
@@ -45,6 +107,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 feedData = result.data;
                 lastUpdatedTime.textContent = `Last updated: ${new Date().toLocaleTimeString()}`;
                 feedSubtitle.textContent = feedData.subtitle || 'Latest updates and announcements';
+                
+                // If forceRefresh, we indicate live. Otherwise state is cached.
+                updateConnectionBadge(forceRefresh ? 'live' : 'cached');
+                if (forceRefresh) {
+                    showToast('Feed refreshed successfully!');
+                }
+                
                 renderFeed();
                 showView('feed');
             } else {
@@ -53,7 +122,9 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (error) {
             console.error('Error loading release notes:', error);
             errorMessage.textContent = error.message;
+            updateConnectionBadge('offline');
             showView('error');
+            showToast('Failed to load release notes. Working offline.');
         } finally {
             setLoading(false);
         }
@@ -85,6 +156,32 @@ document.addEventListener('DOMContentLoaded', () => {
             emptyState.classList.remove('hidden');
         } else if (viewName === 'feed') {
             feedContainer.classList.remove('hidden');
+        }
+    }
+
+    // Reset filters
+    function resetFilters() {
+        searchInput.value = '';
+        searchQuery = '';
+        activeFilter = 'all';
+        filterButtons.forEach(btn => {
+            btn.classList.remove('active');
+            if (btn.getAttribute('data-type') === 'all') {
+                btn.classList.add('active');
+            }
+        });
+        renderFeed();
+        showToast('Filters cleared.');
+    }
+
+    // Toggle Mobile Sidebar Drawer
+    function toggleMobileMenu(forceClose = false) {
+        if (forceClose) {
+            sidebar.classList.remove('open');
+            sidebarBackdrop.classList.remove('active');
+        } else {
+            sidebar.classList.toggle('open');
+            sidebarBackdrop.classList.toggle('active');
         }
     }
 
@@ -127,6 +224,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 filteredUpdates.forEach(update => {
                     const card = document.createElement('div');
                     card.className = `update-card ${selectedUpdate && selectedUpdate.id === entry.id && selectedUpdate.type === update.type ? 'selected' : ''}`;
+                    // Set tabIndex for accessibility keyboard focus
+                    card.tabIndex = 0;
+                    card.setAttribute('data-id', entry.id);
+                    card.setAttribute('data-type', update.type);
                     
                     const badgeClass = getBadgeClass(update.type);
                     
@@ -141,7 +242,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                     </svg>
                                     <span>Copy</span>
                                 </button>
-                                <button class="btn btn-primary btn-card-tweet">
+                                <button class="btn btn-primary btn-card-tweet" title="Tweet update">
                                     <svg class="twitter-icon" viewBox="0 0 24 24" fill="currentColor">
                                         <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
                                     </svg>
@@ -154,7 +255,21 @@ document.addEventListener('DOMContentLoaded', () => {
                         </div>
                     `;
 
-                    // Card select event
+                    // Card select logic
+                    const selectCard = () => {
+                        document.querySelectorAll('.update-card').forEach(c => c.classList.remove('selected'));
+                        selectedUpdate = { 
+                            id: entry.id, 
+                            date: entry.date, 
+                            link: entry.link, 
+                            type: update.type, 
+                            text: update.content_text,
+                            rawUpdate: update,
+                            rawEntry: entry
+                        };
+                        card.classList.add('selected');
+                    };
+
                     card.addEventListener('click', (e) => {
                         // If user click tweet button
                         if (e.target.closest('.btn-card-tweet')) {
@@ -166,33 +281,16 @@ document.addEventListener('DOMContentLoaded', () => {
                         // If user click copy button
                         if (e.target.closest('.btn-card-copy')) {
                             e.stopPropagation();
-                            const btn = e.target.closest('.btn-card-copy');
-                            navigator.clipboard.writeText(update.content_text).then(() => {
-                                const textSpan = btn.querySelector('span');
-                                const origText = textSpan.textContent;
-                                textSpan.textContent = 'Copied!';
-                                btn.style.borderColor = 'var(--type-feature)';
-                                btn.style.color = 'var(--type-feature)';
-                                setTimeout(() => {
-                                    textSpan.textContent = origText;
-                                    btn.style.borderColor = '';
-                                    btn.style.color = '';
-                                }, 1500);
-                            }).catch(err => {
-                                console.error('Failed to copy to clipboard', err);
-                            });
+                            copyCardText(btn = e.target.closest('.btn-card-copy'), update.content_text);
                             return;
                         }
 
-                        // Toggle selection
-                        document.querySelectorAll('.update-card').forEach(c => c.classList.remove('selected'));
-                        
-                        if (selectedUpdate && selectedUpdate.id === entry.id && selectedUpdate.type === update.type) {
-                            selectedUpdate = null;
-                        } else {
-                            selectedUpdate = { id: entry.id, date: entry.date, link: entry.link, type: update.type, text: update.content_text };
-                            card.classList.add('selected');
-                        }
+                        selectCard();
+                    });
+
+                    // Select on focus via Keyboard
+                    card.addEventListener('focus', () => {
+                        selectCard();
                     });
 
                     grid.appendChild(card);
@@ -210,6 +308,24 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function copyCardText(btn, text) {
+        navigator.clipboard.writeText(text).then(() => {
+            const textSpan = btn.querySelector('span');
+            const origText = textSpan.textContent;
+            textSpan.textContent = 'Copied!';
+            btn.style.borderColor = 'var(--type-feature)';
+            btn.style.color = 'var(--type-feature)';
+            showToast('Copied release note to clipboard!');
+            setTimeout(() => {
+                textSpan.textContent = origText;
+                btn.style.borderColor = '';
+                btn.style.color = '';
+            }, 1500);
+        }).catch(err => {
+            console.error('Failed to copy to clipboard', err);
+        });
+    }
+
     function getBadgeClass(type) {
         const t = type.toLowerCase();
         if (t.includes('feature')) return 'feature';
@@ -225,7 +341,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const typeStr = update.type;
         let mainText = update.content_text;
         
-        // Truncate main text to fit within Twitter limits including link and hashtags
         const link = entry.link || 'https://cloud.google.com/bigquery/docs/release-notes';
         const templatePrefix = `🚀 BigQuery ${typeStr} (${dateStr}): `;
         const templateSuffix = `\n\n#BigQuery #GoogleCloud\n${link}`;
@@ -247,6 +362,7 @@ document.addEventListener('DOMContentLoaded', () => {
         previewUpdateText.innerHTML = update.content_html;
 
         tweetModal.classList.add('active');
+        tweetTextarea.focus();
     }
 
     function closeTweetModal() {
@@ -257,8 +373,24 @@ document.addEventListener('DOMContentLoaded', () => {
         const count = tweetTextarea.value.length;
         charCounter.textContent = `${count} / 280`;
         
+        // Progress Circle Calculation
+        if (progressCircle) {
+            const percentage = Math.min(count / 280, 1);
+            const offset = circleCircumference - (percentage * circleCircumference);
+            progressCircle.style.strokeDashoffset = offset;
+            
+            // Adjust colors based on limit warning
+            if (count > 280) {
+                progressCircle.style.stroke = 'var(--type-deprecation)';
+            } else if (count > 250) {
+                progressCircle.style.stroke = 'var(--type-issue)';
+            } else {
+                progressCircle.style.stroke = 'var(--accent-twitter)';
+            }
+        }
+
         charCounter.className = 'char-counter';
-        if (count > 260) {
+        if (count > 250) {
             charCounter.classList.add('warning');
         }
         if (count > 280) {
@@ -266,10 +398,65 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // Keyboard Shortcuts Support
+    document.addEventListener('keydown', (e) => {
+        // Don't intercept shortcuts if user is typing in inputs or textarea
+        if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') {
+            // Close modal with escape key even when typing
+            if (e.key === 'Escape' && tweetModal.classList.contains('active')) {
+                closeTweetModal();
+            }
+            return;
+        }
+
+        const cards = Array.from(document.querySelectorAll('.update-card'));
+        if (cards.length === 0) return;
+
+        let activeIndex = cards.findIndex(c => c.classList.contains('selected'));
+
+        if (e.key === 'ArrowDown' || e.key === 'j') {
+            e.preventDefault();
+            const nextIndex = activeIndex === -1 ? 0 : Math.min(activeIndex + 1, cards.length - 1);
+            cards[nextIndex].focus();
+            cards[nextIndex].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } else if (e.key === 'ArrowUp' || e.key === 'k') {
+            e.preventDefault();
+            const prevIndex = activeIndex === -1 ? 0 : Math.max(activeIndex - 1, 0);
+            cards[prevIndex].focus();
+            cards[prevIndex].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } else if ((e.key === 'c' || e.key === 'C') && selectedUpdate) {
+            e.preventDefault();
+            // Trigger copy of selected update
+            const selectedCard = cards[activeIndex];
+            if (selectedCard) {
+                const btn = selectedCard.querySelector('.btn-card-copy');
+                copyCardText(btn, selectedUpdate.text);
+            }
+        } else if ((e.key === 't' || e.key === 'T') && selectedUpdate) {
+            e.preventDefault();
+            openTweetModal(selectedUpdate.rawEntry, selectedUpdate.rawUpdate);
+        } else if (e.key === 'Escape') {
+            if (tweetModal.classList.contains('active')) {
+                closeTweetModal();
+            } else {
+                // Clear selection
+                document.querySelectorAll('.update-card').forEach(c => c.classList.remove('selected'));
+                selectedUpdate = null;
+            }
+        }
+    });
+
     // Event Listeners
     refreshBtn.addEventListener('click', () => loadFeed(true));
     retryBtn.addEventListener('click', () => loadFeed(true));
     exportCsvBtn.addEventListener('click', exportToCSV);
+    
+    // Reset Filters Listener
+    resetFiltersBtn.addEventListener('click', resetFilters);
+    
+    // Sidebar Mobile Menu triggers
+    menuToggleBtn.addEventListener('click', () => toggleMobileMenu());
+    sidebarBackdrop.addEventListener('click', () => toggleMobileMenu(true));
     
     closeModelBtn.addEventListener('click', closeTweetModal);
     cancelTweetBtn.addEventListener('click', closeTweetModal);
@@ -300,6 +487,7 @@ document.addEventListener('DOMContentLoaded', () => {
             filterButtons.forEach(btn => btn.classList.remove('active'));
             button.classList.add('active');
             activeFilter = button.getAttribute('data-type');
+            toggleMobileMenu(true); // Close mobile drawer on selection
             renderFeed();
         });
     });
@@ -356,6 +544,7 @@ document.addEventListener('DOMContentLoaded', () => {
         link.click();
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
+        showToast('Exported releases to CSV!');
     }
 
     // Initial Load

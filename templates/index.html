@@ -13,9 +13,12 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
+    <!-- Mobile Sidebar Backdrop -->
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
     <div class="app-container">
         <!-- Sidebar / Navigation / Filters -->
-        <aside class="sidebar">
+        <aside class="sidebar" id="sidebar">
             <div class="brand">
                 <div class="logo-icon">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -65,11 +68,19 @@
         <!-- Main Content Area -->
         <main class="main-content">
             <header class="top-bar">
+                <button id="menu-toggle-btn" class="menu-toggle-btn" aria-label="Toggle Menu">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="3" y1="12" x2="21" y2="12"></line>
+                        <line x1="3" y1="6" x2="21" y2="6"></line>
+                        <line x1="3" y1="18" x2="21" y2="18"></line>
+                    </svg>
+                </button>
                 <div class="header-info">
                     <h2>BigQuery Release Notes</h2>
                     <p class="subtitle" id="feed-subtitle">Loading latest feed updates...</p>
                 </div>
                 <div class="header-actions">
+                    <span id="connection-status" class="status-badge live">Live Connection</span>
                     <span class="last-updated" id="last-updated-time">Last updated: Never</span>
                     <button id="export-csv-btn" class="btn btn-secondary" title="Export to CSV">
                         <svg class="export-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
@@ -107,6 +118,7 @@
                     <div class="empty-icon">🔍</div>
                     <h3>No updates found</h3>
                     <p>Try refining your search or filter keywords.</p>
+                    <button id="reset-filters-btn" class="btn btn-secondary" style="margin-top: 16px;">Reset Search & Filters</button>
                 </div>
 
                 <!-- Feed Container -->
@@ -134,7 +146,13 @@
                 <div class="tweet-editor-container">
                     <textarea id="tweet-textarea" maxlength="280" placeholder="What's happening?"></textarea>
                     <div class="tweet-editor-footer">
-                        <span class="char-counter" id="char-counter">0 / 280</span>
+                        <div class="char-counter-wrapper">
+                            <svg class="progress-ring" width="20" height="20">
+                                <circle class="progress-ring__circle-bg" stroke="rgba(255,255,255,0.06)" stroke-width="2" fill="transparent" r="8" cx="10" cy="10"/>
+                                <circle class="progress-ring__circle" stroke="var(--accent-twitter)" stroke-width="2" fill="transparent" r="8" cx="10" cy="10"/>
+                            </svg>
+                            <span class="char-counter" id="char-counter">0 / 280</span>
+                        </div>
                     </div>
                 </div>
                 <div class="tweet-preview-card">
@@ -153,6 +171,9 @@
             </div>
         </div>
     </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="toast-container"></div>
 
     <!-- JS script -->
     <script src="{{ url_for('static', filename='js/app.js') }}"></script>
