@@ -469,6 +469,9 @@ body {
 
 /* Card Actions */
 .card-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
     opacity: 0;
     transform: translateY(4px);
     transition: all var(--transition-fast);
@@ -480,7 +483,7 @@ body {
     transform: translateY(0);
 }
 
-.btn-card-tweet {
+.btn-card-tweet, .btn-card-copy {
     padding: 6px 12px;
     font-size: 0.8rem;
     border-radius: 6px;

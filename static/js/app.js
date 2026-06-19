@@ -14,6 +14,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const feedSubtitle = document.getElementById('feed-subtitle');
     const searchInput = document.getElementById('search-input');
     const filterButtons = document.querySelectorAll('.filter-btn');
+    const exportCsvBtn = document.getElementById('export-csv-btn');
 
     // State views
     const loadingState = document.getElementById('loading-state');
@@ -133,6 +134,13 @@ document.addEventListener('DOMContentLoaded', () => {
                         <div class="card-header">
                             <span class="badge ${badgeClass}">${update.type}</span>
                             <div class="card-actions">
+                                <button class="btn btn-secondary btn-card-copy" title="Copy text to clipboard">
+                                    <svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;">
+                                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                                    </svg>
+                                    <span>Copy</span>
+                                </button>
                                 <button class="btn btn-primary btn-card-tweet">
                                     <svg class="twitter-icon" viewBox="0 0 24 24" fill="currentColor">
                                         <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
@@ -152,6 +160,27 @@ document.addEventListener('DOMContentLoaded', () => {
                         if (e.target.closest('.btn-card-tweet')) {
                             e.stopPropagation();
                             openTweetModal(entry, update);
+                            return;
+                        }
+
+                        // If user click copy button
+                        if (e.target.closest('.btn-card-copy')) {
+                            e.stopPropagation();
+                            const btn = e.target.closest('.btn-card-copy');
+                            navigator.clipboard.writeText(update.content_text).then(() => {
+                                const textSpan = btn.querySelector('span');
+                                const origText = textSpan.textContent;
+                                textSpan.textContent = 'Copied!';
+                                btn.style.borderColor = 'var(--type-feature)';
+                                btn.style.color = 'var(--type-feature)';
+                                setTimeout(() => {
+                                    textSpan.textContent = origText;
+                                    btn.style.borderColor = '';
+                                    btn.style.color = '';
+                                }, 1500);
+                            }).catch(err => {
+                                console.error('Failed to copy to clipboard', err);
+                            });
                             return;
                         }
 
@@ -240,6 +269,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Event Listeners
     refreshBtn.addEventListener('click', () => loadFeed(true));
     retryBtn.addEventListener('click', () => loadFeed(true));
+    exportCsvBtn.addEventListener('click', exportToCSV);
     
     closeModelBtn.addEventListener('click', closeTweetModal);
     cancelTweetBtn.addEventListener('click', closeTweetModal);
@@ -283,6 +313,50 @@ document.addEventListener('DOMContentLoaded', () => {
             renderFeed();
         }, 300);
     });
+
+    function exportToCSV() {
+        if (!feedData || !feedData.entries) return;
+
+        const rows = [
+            ['Date', 'Update Type', 'Link', 'Content'] // headers
+        ];
+
+        feedData.entries.forEach(entry => {
+            const filteredUpdates = entry.updates.filter(update => {
+                const matchesFilter = activeFilter === 'all' || update.type.toLowerCase() === activeFilter.toLowerCase();
+                const matchesSearch = !searchQuery || 
+                    update.type.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                    update.content_text.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                    entry.date.toLowerCase().includes(searchQuery.toLowerCase());
+                return matchesFilter && matchesSearch;
+            });
+
+            filteredUpdates.forEach(update => {
+                const cleanContent = update.content_text.replace(/"/g, '""');
+                const cleanLink = entry.link || '';
+                const cleanType = update.type.replace(/"/g, '""');
+                const cleanDate = entry.date.replace(/"/g, '""');
+                rows.push([`"${cleanDate}"`, `"${cleanType}"`, `"${cleanLink}"`, `"${cleanContent}"`]);
+            });
+        });
+
+        if (rows.length <= 1) {
+            alert('No records available to export.');
+            return;
+        }
+
+        const csvString = rows.map(e => e.join(",")).join("\n");
+        const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        link.setAttribute("download", `bigquery_release_notes_${activeFilter}_export.csv`);
+        link.style.visibility = 'hidden';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    }
 
     // Initial Load
     loadFeed();
