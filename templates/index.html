@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Notes Dashboard</title>
+    <meta name="description" content="View, search, filter, and tweet the latest BigQuery release notes in a sleek, premium interface.">
+    <!-- Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- CSS style -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar / Navigation / Filters -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="logo-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <h1>BQ Notes</h1>
+                    <span>BigQuery Feed</span>
+                </div>
+            </div>
+
+            <div class="search-box">
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" id="search-input" placeholder="Search updates...">
+            </div>
+
+            <div class="filter-section">
+                <h3>Filter by Type</h3>
+                <div class="filter-buttons">
+                    <button class="filter-btn active" data-type="all">
+                        <span class="dot all"></span> All Updates
+                    </button>
+                    <button class="filter-btn" data-type="Feature">
+                        <span class="dot feature"></span> Features
+                    </button>
+                    <button class="filter-btn" data-type="Announcement">
+                        <span class="dot announcement"></span> Announcements
+                    </button>
+                    <button class="filter-btn" data-type="Issue">
+                        <span class="dot issue"></span> Issues
+                    </button>
+                    <button class="filter-btn" data-type="Deprecation">
+                        <span class="dot deprecation"></span> Deprecations
+                    </button>
+                </div>
+            </div>
+
+            <div class="sidebar-footer">
+                <p>Fetch feed on-demand. Click refresh in the top right to get the latest updates.</p>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <header class="top-bar">
+                <div class="header-info">
+                    <h2>BigQuery Release Notes</h2>
+                    <p class="subtitle" id="feed-subtitle">Loading latest feed updates...</p>
+                </div>
+                <div class="header-actions">
+                    <span class="last-updated" id="last-updated-time">Last updated: Never</span>
+                    <button id="refresh-btn" class="btn btn-primary" title="Refresh notes">
+                        <svg class="spinner-icon hidden" id="refresh-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                            <circle cx="12" cy="12" r="10" stroke-dasharray="80" stroke-dashoffset="20"></circle>
+                        </svg>
+                        <svg class="refresh-icon" id="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+                        </svg>
+                        <span>Refresh Feed</span>
+                    </button>
+                </div>
+            </header>
+
+            <div class="content-body">
+                <!-- Empty/Loading State -->
+                <div id="loading-state" class="state-container">
+                    <div class="loading-spinner"></div>
+                    <p>Fetching the latest BigQuery release notes...</p>
+                </div>
+
+                <div id="error-state" class="state-container hidden">
+                    <div class="error-icon">⚠️</div>
+                    <h3>Failed to load release notes</h3>
+                    <p id="error-message">Unknown error occurred</p>
+                    <button id="retry-btn" class="btn btn-secondary">Try Again</button>
+                </div>
+
+                <div id="empty-state" class="state-container hidden">
+                    <div class="empty-icon">🔍</div>
+                    <h3>No updates found</h3>
+                    <p>Try refining your search or filter keywords.</p>
+                </div>
+
+                <!-- Feed Container -->
+                <div id="feed-container" class="feed-container hidden">
+                    <!-- Cards will be dynamically rendered here -->
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Tweet Modal / Overlay -->
+    <div class="modal-overlay" id="tweet-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Draft Tweet</h3>
+                <button class="close-btn" id="close-modal-btn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p class="modal-instruction">Customize your tweet content before posting:</p>
+                <div class="tweet-editor-container">
+                    <textarea id="tweet-textarea" maxlength="280" placeholder="What's happening?"></textarea>
+                    <div class="tweet-editor-footer">
+                        <span class="char-counter" id="char-counter">0 / 280</span>
+                    </div>
+                </div>
+                <div class="tweet-preview-card">
+                    <div class="preview-badge" id="preview-update-type">Feature</div>
+                    <div class="preview-text" id="preview-update-text">Select an update to preview...</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="cancel-tweet-btn">Cancel</button>
+                <button class="btn btn-twitter" id="submit-tweet-btn">
+                    <svg class="twitter-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                    </svg>
+                    Post to X (Twitter)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JS script -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
